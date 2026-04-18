@@ -1,0 +1,114 @@
+/* parser.cup
+   Gramatica JSON para CUP.
+   - Recursiva por la IZQUIERDA (estilo LALR).
+   - Sin ambiguedad.
+   - Las acciones {: ... :} construyen el arbol sintactico (NodoArbol).
+*/
+
+package com.miempresa.app;
+
+import java_cup.runtime.*;
+
+/* ===== Codigo Java embebido en la clase del parser ===== */
+parser code {:
+
+    public void syntax_error(Symbol cur_token) {
+        StringBuilder msg = new StringBuilder();
+        msg.append("Error sintactico: token inesperado ");
+        if (cur_token != null && cur_token.value != null) {
+            msg.append("'").append(cur_token.value).append("' ");
+        }
+        if (cur_token != null) {
+            msg.append("(linea ").append(cur_token.left)
+               .append(", columna ").append(cur_token.right).append(")");
+        }
+        System.err.println(msg.toString());
+    }
+
+    public void unrecovered_syntax_error(Symbol cur_token) throws java.lang.Exception {
+        throw new Exception("Imposible continuar el analisis sintactico.");
+    }
+:};
+
+/* ===== TERMINALES ===== */
+terminal              LLAVE_ABRE, LLAVE_CIERRA;
+terminal              CORCHETE_ABRE, CORCHETE_CIERRA;
+terminal              DOS_PUNTOS, COMA;
+terminal              TRUE, FALSE, NULL;
+terminal Token        STRING, NUMBER;
+
+/* ===== NO TERMINALES =====
+   Todos producen un NodoArbol como su valor semantico. */
+non terminal NodoArbol  valor, objeto, arreglo, pares, par, elementos;
+
+/* ===== SIMBOLO INICIAL ===== */
+start with valor;
+
+/* ===== REGLAS GRAMATICALES CON ACCIONES ===== */
+
+valor     ::= objeto:o
+                {: RESULT = new NodoArbol("valor").agregar(o); :}
+            | arreglo:a
+                {: RESULT = new NodoArbol("valor").agregar(a); :}
+            | STRING:t
+                {: RESULT = new NodoArbol("valor")
+                              .agregar(new NodoArbol("STRING " + t.getLexeme())); :}
+            | NUMBER:t
+                {: RESULT = new NodoArbol("valor")
+                              .agregar(new NodoArbol("NUMBER " + t.getLexeme())); :}
+            | TRUE
+                {: RESULT = new NodoArbol("valor").agregar(new NodoArbol("TRUE")); :}
+            | FALSE
+                {: RESULT = new NodoArbol("valor").agregar(new NodoArbol("FALSE")); :}
+            | NULL
+                {: RESULT = new NodoArbol("valor").agregar(new NodoArbol("NULL")); :}
+            ;
+
+objeto    ::= LLAVE_ABRE LLAVE_CIERRA
+                {: RESULT = new NodoArbol("objeto")
+                              .agregar(new NodoArbol("{"))
+                              .agregar(new NodoArbol("}")); :}
+            | LLAVE_ABRE pares:p LLAVE_CIERRA
+                {: RESULT = new NodoArbol("objeto")
+                              .agregar(new NodoArbol("{"))
+                              .agregar(p)
+                              .agregar(new NodoArbol("}")); :}
+            ;
+
+/* RECURSION POR LA IZQUIERDA */
+pares     ::= pares:ps COMA par:p
+                {: RESULT = new NodoArbol("pares")
+                              .agregar(ps)
+                              .agregar(new NodoArbol(","))
+                              .agregar(p); :}
+            | par:p
+                {: RESULT = new NodoArbol("pares").agregar(p); :}
+            ;
+
+par       ::= STRING:s DOS_PUNTOS valor:v
+                {: RESULT = new NodoArbol("par")
+                              .agregar(new NodoArbol("STRING " + s.getLexeme()))
+                              .agregar(new NodoArbol(":"))
+                              .agregar(v); :}
+            ;
+
+arreglo   ::= CORCHETE_ABRE CORCHETE_CIERRA
+                {: RESULT = new NodoArbol("arreglo")
+                              .agregar(new NodoArbol("["))
+                              .agregar(new NodoArbol("]")); :}
+            | CORCHETE_ABRE elementos:e CORCHETE_CIERRA
+                {: RESULT = new NodoArbol("arreglo")
+                              .agregar(new NodoArbol("["))
+                              .agregar(e)
+                              .agregar(new NodoArbol("]")); :}
+            ;
+
+/* RECURSION POR LA IZQUIERDA */
+elementos ::= elementos:es COMA valor:v
+                {: RESULT = new NodoArbol("elementos")
+                              .agregar(es)
+                              .agregar(new NodoArbol(","))
+                              .agregar(v); :}
+            | valor:v
+                {: RESULT = new NodoArbol("elementos").agregar(v); :}
+            ;
